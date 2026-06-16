@@ -27,6 +27,9 @@ defmodule Engine.CodeAction.Handlers.Refactorex do
     else
       _ -> []
     end
+  rescue
+    _ ->
+      []
   end
 
   @impl CodeAction.Handler
@@ -48,17 +51,21 @@ defmodule Engine.CodeAction.Handlers.Refactorex do
   end
 
   defp ast_to_changes(doc, ast) do
-    {formatter, opts} = CodeMod.Format.formatter_for_file(Engine.get_project(), doc.uri)
-
     sourceror_opts =
-      Keyword.reject(
-        [
-          formatter: formatter,
-          locals_without_parens: opts[:locals_without_parens] || [],
-          line_length: opts[:line_length]
-        ],
-        fn {_k, v} -> is_nil(v) end
-      )
+      case CodeMod.Format.Cache.fetch_formatter(Engine.get_project(), doc.path) do
+        {:ok, formatter, opts} ->
+          Keyword.reject(
+            [
+              formatter: formatter,
+              locals_without_parens: opts[:locals_without_parens] || [],
+              line_length: opts[:line_length]
+            ],
+            fn {_k, v} -> is_nil(v) end
+          )
+
+        :error ->
+          []
+      end
 
     ast
     |> Sourceror.to_string(sourceror_opts)

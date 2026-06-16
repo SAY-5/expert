@@ -109,6 +109,7 @@ defmodule Engine.CodeMod.FormatTest do
   setup do
     project = project()
     Engine.set_project(project)
+    start_supervised!({Format.Cache, project: project})
     {:ok, project: project}
   end
 
