@@ -54,6 +54,7 @@ defmodule Engine.CodeIntelligence.Definition do
             [entry]
         end
       end)
+      |> collapse_function_clauses()
 
     locations = entries_to_locations(definitions)
 
@@ -79,6 +80,37 @@ defmodule Engine.CodeIntelligence.Definition do
         {:ok, locations}
     end
   end
+
+  defp collapse_function_clauses(entries) do
+    entries
+    |> Enum.group_by(&function_definition_key/1)
+    |> Enum.flat_map(fn
+      {nil, entries} -> entries
+      {_key, entries} -> [first_definition_entry(entries)]
+    end)
+  end
+
+  defp function_definition_key(%Entry{
+         path: path,
+         subject: subject,
+         subtype: :definition,
+         type: {kind, _} = type
+       })
+       when kind in [:function, :macro] do
+    {path, subject, type}
+  end
+
+  defp function_definition_key(_entry), do: nil
+
+  defp first_definition_entry(entries) do
+    Enum.min_by(entries, &definition_sort_key/1)
+  end
+
+  defp definition_sort_key(%Entry{range: %{start: start}, id: id}) do
+    {start.line, start.character, id || 0}
+  end
+
+  defp definition_sort_key(%Entry{id: id}), do: {0, 0, id || 0}
 
   defp elixir_sense_definition(%Analysis{} = analysis, %Position{} = position) do
     analysis.document

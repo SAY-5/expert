@@ -432,12 +432,22 @@ defmodule Engine.Search.IndexerTest do
       entries = load_store_after_trace_commit!(project)
       subject = Formats.mfa(module, :handle_request, 2)
 
-      assert [%Entry{path: ^source_path}] =
-               Enum.filter(
-                 entries,
-                 &(&1.subject == subject and &1.type == {:function, :public} and
-                     &1.subtype == :definition)
-               )
+      definitions =
+        entries
+        |> Enum.filter(
+          &(&1.subject == subject and &1.type == {:function, :public} and
+              &1.subtype == :definition)
+        )
+        |> Enum.sort_by(& &1.range.start.line)
+
+      assert [first, second, third] = definitions
+      assert [first.path, second.path, third.path] == [source_path, source_path, source_path]
+
+      assert [first.range.start.line, second.range.start.line, third.range.start.line] == [
+               2,
+               3,
+               4
+             ]
 
       assert {:ok, manifest} = ManifestStore.load(project)
       assert :error = Manifest.fetch(manifest, beam_path)
