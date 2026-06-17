@@ -7,7 +7,6 @@ defmodule Engine.CodeMod.Format.Resolver do
   instead.
   """
 
-  alias Engine.Build
   alias Engine.CodeMod.Format
   alias Forge.Project
 
@@ -187,23 +186,29 @@ defmodule Engine.CodeMod.Format.Resolver do
     deps_paths = Engine.deps_paths()
 
     loader = fn plugins ->
-      Engine.Mix.in_project(fn _ ->
-        Enum.filter(plugins, &Code.ensure_loaded?/1)
-      end)
+      filter_plugins = fn _ -> Enum.filter(plugins, &Code.ensure_loaded?/1) end
+
+      case Engine.Mix.in_project(project, filter_plugins) do
+        {:ok, loaded} ->
+          loaded
+
+        error ->
+          Logger.error("Could not load formatting plugins!: #{inspect(error)}")
+          []
+      end
     end
 
     formatter_and_opts =
-      Engine.with_lock(Engine.Mix.StackMutation, fn ->
-        Mix.Tasks.Future.Format.formatter_for_file(file_path,
-          root: root_path,
-          deps_paths: deps_paths,
-          plugin_loader: loader
-        )
-      end)
+      Mix.Tasks.Future.Format.formatter_for_file(file_path,
+        root: root_path,
+        deps_paths: deps_paths,
+        plugin_loader: loader
+      )
 
     {:ok, formatter_and_opts}
   rescue
-    _ ->
+    ex ->
+      Logger.error("Cannot find formatter due to: #{inspect(ex)}")
       :error
   end
 end
